@@ -4,9 +4,19 @@ import android.app.Activity;
 import android.os.Bundle;
 
 public class MainActivity extends Activity {
+    private GameView gameView;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(new GameView(this));
+        gameView = new GameView(this);
+        setContentView(gameView);
+    }
+
+    @Override
+    @SuppressWarnings("deprecation")
+    public void onBackPressed() {
+        // Saat bermain, tombol kembali membawa ke menu pengaturan
+        if (!gameView.onBack()) super.onBackPressed();
     }
 }

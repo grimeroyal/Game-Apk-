@@ -1,13 +1,14 @@
 # Tebak Bola
 
-Game Android sederhana: tebak di gelas mana bola berada setelah 3 gelas terbalik diacak.
+Game Android sederhana: tebak di gelas mana bola berada setelah gelas-gelas terbalik diacak.
 
 ## Cara main
-1. Ketuk layar untuk mulai — gelas berisi bola diangkat sebentar.
-2. Gelas ditutup lalu diacak.
+1. Di menu, atur **jumlah gelas** (2–6) dan **kecepatan acak** (Sangat Lambat – Sangat Cepat) dengan tombol − / +, lalu ketuk **MULAI**. Pengaturan tersimpan otomatis.
+2. Gelas berisi bola diangkat sebentar, lalu ditutup dan diacak.
 3. Ketuk gelas yang menurutmu berisi bola.
-4. Benar: skor +1 dan level naik (acakan lebih banyak & cepat). Salah: nyawa -1.
-5. Nyawa habis (3x salah) = permainan selesai. Skor terbaik disimpan.
+4. Benar: skor +1 dan level naik (jumlah acakan bertambah; kecepatan tetap sesuai pilihan). Salah: nyawa -1.
+5. Nyawa habis (3x salah) = permainan selesai. Skor terbaik disimpan per kombinasi pengaturan.
+6. Tombol "‹ Menu" atau tombol kembali HP untuk kembali ke menu.
 
 ## APK
 File siap pasang: `apk/TebakBola.apk` (Android 5.0+). Aktifkan "Instal dari sumber tidak dikenal" di HP.
