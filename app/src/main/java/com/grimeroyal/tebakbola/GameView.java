@@ -35,8 +35,12 @@ public class GameView extends View {
     private static final long[] SPEED_MS = {750, 550, 400, 280, 180};
     private static final String[] SPEED_NAMES = {"Sangat Lambat", "Lambat", "Sedang", "Cepat", "Sangat Cepat"};
 
+    /** Lama pengacakan (detik). */
+    static final int[] DURATION_SEC = {3, 5, 8, 12, 20};
+
     private final Random random = new Random();
     private final SharedPreferences prefs;
+    private final SoundFx sound = new SoundFx();
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint textPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -46,10 +50,12 @@ public class GameView extends View {
     // Pengaturan (disimpan)
     int cupCount;
     int speedIndex;
+    int durationIndex;
 
     // Tombol (untuk hit-test)
     final RectF btnCupsMinus = new RectF(), btnCupsPlus = new RectF();
     final RectF btnSpeedMinus = new RectF(), btnSpeedPlus = new RectF();
+    final RectF btnDurMinus = new RectF(), btnDurPlus = new RectF();
     final RectF btnStart = new RectF(), btnMenu = new RectF();
 
     // Geometri
@@ -65,7 +71,7 @@ public class GameView extends View {
     // Keadaan permainan
     State state = State.MENU;
     private long phaseStart;
-    private int score, level = 1, lives = MAX_LIVES, best;
+    private int score, lives = MAX_LIVES, best;
     private int pickedCup = -1;
     private boolean lastCorrect;
 
@@ -80,6 +86,7 @@ public class GameView extends View {
         prefs = context.getSharedPreferences("tebakbola", Context.MODE_PRIVATE);
         cupCount = clamp(prefs.getInt("cups", 3), MIN_CUPS, MAX_CUPS);
         speedIndex = clamp(prefs.getInt("speed", 2), 0, SPEED_MS.length - 1);
+        durationIndex = clamp(prefs.getInt("duration", 1), 0, DURATION_SEC.length - 1);
         best = loadBest();
         resetCups();
         textPaint.setColor(Color.WHITE);
@@ -107,11 +114,13 @@ public class GameView extends View {
     private void layoutButtons(int w, int h) {
         float b = w * 0.12f;          // ukuran tombol - / +
         float left = w * 0.08f, right = w * 0.92f;
-        float y1 = h * 0.27f, y2 = h * 0.38f;
+        float y1 = h * 0.23f, y2 = h * 0.325f, y3 = h * 0.42f;
         btnCupsMinus.set(left, y1 - b / 2, left + b, y1 + b / 2);
         btnCupsPlus.set(right - b, y1 - b / 2, right, y1 + b / 2);
         btnSpeedMinus.set(left, y2 - b / 2, left + b, y2 + b / 2);
         btnSpeedPlus.set(right - b, y2 - b / 2, right, y2 + b / 2);
+        btnDurMinus.set(left, y3 - b / 2, left + b, y3 + b / 2);
+        btnDurPlus.set(right - b, y3 - b / 2, right, y3 + b / 2);
         btnStart.set(w * 0.25f, h * 0.76f, w * 0.75f, h * 0.76f + b * 1.1f);
         btnMenu.set(w * 0.03f, h * 0.025f, w * 0.25f, h * 0.025f + b * 0.7f);
     }
@@ -119,7 +128,7 @@ public class GameView extends View {
     // ---------------------------------------------------------- pengaturan
 
     private String bestKey() {
-        return "best_" + cupCount + "_" + speedIndex;
+        return "best_" + cupCount + "_" + speedIndex + "_" + durationIndex;
     }
 
     private int loadBest() {
@@ -142,8 +151,16 @@ public class GameView extends View {
         saveSettings();
     }
 
+    private void changeDuration(int delta) {
+        int d = clamp(durationIndex + delta, 0, DURATION_SEC.length - 1);
+        if (d == durationIndex) return;
+        durationIndex = d;
+        saveSettings();
+    }
+
     private void saveSettings() {
-        prefs.edit().putInt("cups", cupCount).putInt("speed", speedIndex).apply();
+        prefs.edit().putInt("cups", cupCount).putInt("speed", speedIndex)
+                .putInt("duration", durationIndex).apply();
         best = loadBest();
         invalidate();
     }
@@ -160,7 +177,6 @@ public class GameView extends View {
 
     private void newGame() {
         score = 0;
-        level = 1;
         lives = MAX_LIVES;
         best = loadBest();
         startRound();
@@ -170,9 +186,9 @@ public class GameView extends View {
         resetCups();
         ballCup = random.nextInt(cupCount);
         pickedCup = -1;
-        // Level menambah jumlah acakan; kecepatan tetap sesuai pilihan pemain
-        swapsLeft = Math.min(3 + level * 2 + cupCount, 40);
+        // Jumlah pertukaran = lama acak / durasi satu pertukaran
         swapMs = SPEED_MS[speedIndex];
+        swapsLeft = Math.max(1, Math.round(DURATION_SEC[durationIndex] * 1000f / swapMs));
         setState(State.SHOW);
     }
 
@@ -257,9 +273,10 @@ public class GameView extends View {
         lastCorrect = cup == ballCup;
         if (lastCorrect) {
             score++;
-            level++;
+            sound.playCorrect();
         } else {
             lives--;
+            sound.playWrong();
         }
         if (score > best) {
             best = score;
@@ -284,6 +301,8 @@ public class GameView extends View {
                 else if (hit(btnCupsPlus, x, y)) changeCups(1);
                 else if (hit(btnSpeedMinus, x, y)) changeSpeed(-1);
                 else if (hit(btnSpeedPlus, x, y)) changeSpeed(1);
+                else if (hit(btnDurMinus, x, y)) changeDuration(-1);
+                else if (hit(btnDurPlus, x, y)) changeDuration(1);
                 else if (hit(btnStart, x, y)) newGame();
                 break;
             case PICK: {
@@ -466,6 +485,8 @@ public class GameView extends View {
                 cupCount > MIN_CUPS, cupCount < MAX_CUPS, s);
         drawSetting(c, w, btnSpeedMinus, btnSpeedPlus, "Kecepatan acak", SPEED_NAMES[speedIndex],
                 speedIndex > 0, speedIndex < SPEED_MS.length - 1, s);
+        drawSetting(c, w, btnDurMinus, btnDurPlus, "Lama acak", DURATION_SEC[durationIndex] + " detik",
+                durationIndex > 0, durationIndex < DURATION_SEC.length - 1, s);
 
         drawButton(c, btnStart, "MULAI", true, Color.rgb(230, 150, 20), s * 1.1f);
     }
@@ -481,11 +502,12 @@ public class GameView extends View {
 
         textPaint.setTextSize(s * 0.8f);
         textPaint.setColor(Color.WHITE);
-        c.drawText("Skor " + score + "   Level " + level + "   Terbaik " + best,
+        c.drawText("Skor " + score + "     Terbaik " + best,
                 w / 2f, h * 0.17f, textPaint);
         textPaint.setTextSize(s * 0.6f);
         textPaint.setColor(Color.argb(170, 255, 255, 255));
-        c.drawText(cupCount + " gelas \u2022 " + SPEED_NAMES[speedIndex], w / 2f, h * 0.21f, textPaint);
+        c.drawText(cupCount + " gelas \u2022 " + SPEED_NAMES[speedIndex] + " \u2022 "
+                + DURATION_SEC[durationIndex] + " detik", w / 2f, h * 0.21f, textPaint);
 
         StringBuilder hearts = new StringBuilder();
         for (int i = 0; i < MAX_LIVES; i++) hearts.append(i < lives ? "\u2665" : "\u2661");
@@ -501,6 +523,8 @@ public class GameView extends View {
                 break;
             case SHUFFLE:
                 msg = "Mengacak...";
+                long left = swapsLeft * swapMs - (SystemClock.uptimeMillis() - swapStart);
+                sub = "Sisa " + Math.max(1, (left + 999) / 1000) + " detik";
                 break;
             case PICK:
                 msg = "Di gelas mana bolanya?";
@@ -536,6 +560,12 @@ public class GameView extends View {
             textPaint.setTextSize(s * 0.7f);
             c.drawText(sub, w / 2f, state == State.GAME_OVER ? h * 0.9f : h * 0.78f, textPaint);
         }
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        super.onDetachedFromWindow();
+        sound.release();
     }
 
     private static int clamp(int v, int lo, int hi) {

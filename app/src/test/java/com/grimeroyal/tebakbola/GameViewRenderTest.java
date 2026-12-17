@@ -1,6 +1,7 @@
 package com.grimeroyal.tebakbola;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -47,11 +48,14 @@ public class GameViewRenderTest {
         tap(v, r.centerX(), r.centerY());
     }
 
+    private Canvas frame;
+
     private void advance(View v, long ms) {
+        if (frame == null) frame = new Canvas(Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888));
         // maju bertahap agar state machine berjalan seperti di perangkat
         for (long t = 0; t < ms; t += 16) {
             ShadowSystemClock.advanceBy(Duration.ofMillis(16));
-            v.draw(new Canvas(Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888)));
+            v.draw(frame);
         }
     }
 
@@ -74,10 +78,55 @@ public class GameViewRenderTest {
         for (int i = 0; i < 10; i++) tap(v, v.btnSpeedPlus);
         assertEquals(4, v.speedIndex);
         tap(v, v.btnCupsPlus);
+        for (int i = 0; i < 10; i++) tap(v, v.btnDurPlus);
+        assertEquals(GameView.DURATION_SEC.length - 1, v.durationIndex);
+        tap(v, v.btnDurMinus);
 
         GameView reopened = newView();
         assertEquals(3, reopened.cupCount);
         assertEquals(4, reopened.speedIndex);
+        assertEquals(GameView.DURATION_SEC.length - 2, reopened.durationIndex);
+    }
+
+    @Test
+    public void shuffleLastsChosenDuration() {
+        GameView v = newView();
+        // default: kecepatan Sedang (400 ms/tukar); pilih lama acak 3 detik
+        while (v.durationIndex > 0) tap(v, v.btnDurMinus);
+        tap(v, v.btnStart);
+        advance(v, 1850); // fase lihat bola
+        assertEquals(GameView.State.SHUFFLE, v.state);
+        advance(v, 2900);
+        assertEquals(GameView.State.SHUFFLE, v.state);
+        advance(v, 600);
+        assertEquals(GameView.State.PICK, v.state);
+    }
+
+    @Test
+    public void soundsAreAudibleAndNotClipped() throws Exception {
+        for (short[] pcm : new short[][]{SoundFx.correctPcm(), SoundFx.wrongPcm()}) {
+            int peak = 0;
+            for (short x : pcm) peak = Math.max(peak, Math.abs((int) x));
+            assertTrue("peak " + peak, peak > 8000 && peak < 32000);
+            assertEquals(0, pcm[0]); // mulai dari nol: tanpa bunyi klik
+        }
+        writeWav(SoundFx.correctPcm(), "benar.wav");
+        writeWav(SoundFx.wrongPcm(), "salah.wav");
+    }
+
+    private void writeWav(short[] pcm, String name) throws Exception {
+        File out = new File(System.getProperty("shotDir", "build/shots"), name);
+        out.getParentFile().mkdirs();
+        java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(44 + pcm.length * 2)
+                .order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        b.put("RIFF".getBytes()).putInt(36 + pcm.length * 2).put("WAVEfmt ".getBytes())
+                .putInt(16).putShort((short) 1).putShort((short) 1).putInt(SoundFx.RATE)
+                .putInt(SoundFx.RATE * 2).putShort((short) 2).putShort((short) 16)
+                .put("data".getBytes()).putInt(pcm.length * 2);
+        for (short x : pcm) b.putShort(x);
+        try (FileOutputStream fos = new FileOutputStream(out)) {
+            fos.write(b.array());
+        }
     }
 
     @Test
@@ -88,7 +137,8 @@ public class GameViewRenderTest {
         tap(v, v.btnCupsPlus);
         tap(v, v.btnCupsPlus); // 5 gelas
         tap(v, v.btnSpeedPlus); // Cepat
-        shot(v, "2_menu_5_cepat");
+        tap(v, v.btnDurPlus); // 8 detik
+        shot(v, "2_menu_5_cepat_8dtk");
 
         tap(v, v.btnStart);
         advance(v, 700);
@@ -107,7 +157,7 @@ public class GameViewRenderTest {
             if (round == 0) shot(v, "6_reveal");
             tap(v, W / 2f, H * 0.95f);
             advance(v, 700);
-            if (v.state == GameView.State.SHOW) advance(v, 15000);
+            if (v.state == GameView.State.SHOW) advance(v, 2000 + 9000);
         }
         assertEquals(GameView.State.GAME_OVER, v.state);
         shot(v, "7_game_over");

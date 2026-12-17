@@ -1,6 +1,7 @@
 package com.grimeroyal.tebakbola;
 
 import android.app.Activity;
+import android.media.AudioManager;
 import android.os.Bundle;
 
 public class MainActivity extends Activity {
@@ -11,6 +12,8 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         gameView = new GameView(this);
         setContentView(gameView);
+        // Tombol volume HP mengatur volume efek suara game
+        setVolumeControlStream(AudioManager.STREAM_MUSIC);
     }
 
     @Override
